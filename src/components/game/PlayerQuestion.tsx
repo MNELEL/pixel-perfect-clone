@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Clock, Check, X } from 'lucide-react';
+import { playCorrect, playIncorrect, playTick, playUrgentTick } from '@/hooks/useSoundEffects';
 
 interface PlayerQuestionProps {
   question: any;
@@ -17,12 +18,23 @@ export function PlayerQuestion({ question, questionIndex, totalQuestions, hasAns
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState(question.time_limit || 15);
   const startTimeRef = useRef(Date.now());
+  const feedbackPlayedRef = useRef(false);
 
   useEffect(() => {
     startTimeRef.current = Date.now();
     setTimeLeft(question.time_limit || 15);
     setSelectedAnswer(null);
+    feedbackPlayedRef.current = false;
   }, [question.id]);
+
+  // Play sound on answer feedback
+  useEffect(() => {
+    if (hasAnswered && lastAnswer && !feedbackPlayedRef.current) {
+      feedbackPlayedRef.current = true;
+      if (lastAnswer.correct) playCorrect();
+      else playIncorrect();
+    }
+  }, [hasAnswered, lastAnswer]);
 
   useEffect(() => {
     if (hasAnswered) return;
@@ -32,6 +44,9 @@ export function PlayerQuestion({ question, questionIndex, totalQuestions, hasAns
           clearInterval(timer);
           return 0;
         }
+        // Sound ticks for last 5 seconds
+        if (prev <= 6) playUrgentTick();
+        else if (prev <= 10) playTick();
         return prev - 1;
       });
     }, 1000);

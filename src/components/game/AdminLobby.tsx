@@ -1,8 +1,11 @@
+import { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Users, Copy, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { QRCodeSVG } from 'qrcode.react';
+import { playPlayerJoin, playGameStart } from '@/hooks/useSoundEffects';
 
 interface AdminLobbyProps {
   gameCode: string;
@@ -13,11 +16,26 @@ interface AdminLobbyProps {
 
 export function AdminLobby({ gameCode, players, questions, onStart }: AdminLobbyProps) {
   const t = useTranslation();
+  const prevCountRef = useRef(players.length);
+
+  useEffect(() => {
+    if (players.length > prevCountRef.current) {
+      playPlayerJoin();
+    }
+    prevCountRef.current = players.length;
+  }, [players.length]);
 
   const copyCode = () => {
     navigator.clipboard.writeText(gameCode);
     toast.success(t('common.copied'));
   };
+
+  const handleStart = () => {
+    playGameStart();
+    onStart();
+  };
+
+  const joinUrl = `${window.location.origin}/play?code=${gameCode}`;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center p-4">
@@ -42,6 +60,14 @@ export function AdminLobby({ gameCode, players, questions, onStart }: AdminLobby
             <Copy className="h-5 w-5 text-muted-foreground" />
           </button>
         </motion.div>
+
+        {/* QR Code */}
+        <div className="flex justify-center">
+          <div className="rounded-2xl border border-border bg-white p-4">
+            <QRCodeSVG value={joinUrl} size={160} level="M" />
+          </div>
+        </div>
+        <p className="text-center text-sm text-muted-foreground">סרקו כדי להצטרף למשחק</p>
 
         {/* Players */}
         <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
@@ -75,7 +101,7 @@ export function AdminLobby({ gameCode, players, questions, onStart }: AdminLobby
         </div>
 
         <Button
-          onClick={onStart}
+          onClick={handleStart}
           disabled={players.length === 0}
           className="w-full game-gradient-gold font-bold text-lg h-14 gap-2"
         >
