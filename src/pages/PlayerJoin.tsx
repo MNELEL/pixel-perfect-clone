@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from '@/hooks/useTranslation';
 import { usePlayerGame } from '@/hooks/usePlayerGame';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PlayerWaiting } from '@/components/game/PlayerWaiting';
@@ -12,7 +13,8 @@ import { GameFinished } from '@/components/game/GameFinished';
 export default function PlayerJoinPage() {
   const t = useTranslation();
   const game = usePlayerGame();
-  const [code, setCode] = useState('');
+  const [searchParams] = useSearchParams();
+  const [code, setCode] = useState(searchParams.get('code') || '');
   const [name, setName] = useState('');
   const [joined, setJoined] = useState(false);
 
