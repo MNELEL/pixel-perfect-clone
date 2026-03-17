@@ -14,16 +14,182 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      games: {
+        Row: {
+          code: string
+          created_at: string
+          current_question_index: number | null
+          id: string
+          status: Database["public"]["Enums"]["game_status"]
+          updated_at: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          current_question_index?: number | null
+          id?: string
+          status?: Database["public"]["Enums"]["game_status"]
+          updated_at?: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          current_question_index?: number | null
+          id?: string
+          status?: Database["public"]["Enums"]["game_status"]
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      player_answers: {
+        Row: {
+          answer: number
+          correct: boolean
+          created_at: string
+          game_id: string
+          id: string
+          player_id: string
+          points_earned: number
+          question_id: string
+          time_taken: number
+        }
+        Insert: {
+          answer: number
+          correct?: boolean
+          created_at?: string
+          game_id: string
+          id?: string
+          player_id: string
+          points_earned?: number
+          question_id: string
+          time_taken?: number
+        }
+        Update: {
+          answer?: number
+          correct?: boolean
+          created_at?: string
+          game_id?: string
+          id?: string
+          player_id?: string
+          points_earned?: number
+          question_id?: string
+          time_taken?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_answers_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_answers_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      players: {
+        Row: {
+          created_at: string
+          game_id: string
+          id: string
+          name: string
+          score: number
+          session_token: string
+        }
+        Insert: {
+          created_at?: string
+          game_id: string
+          id?: string
+          name: string
+          score?: number
+          session_token: string
+        }
+        Update: {
+          created_at?: string
+          game_id?: string
+          id?: string
+          name?: string
+          score?: number
+          session_token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "players_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      questions: {
+        Row: {
+          correct_answer: number
+          created_at: string
+          game_id: string
+          id: string
+          options: Json
+          order_index: number
+          points: number
+          question_text: string
+          time_limit: number
+        }
+        Insert: {
+          correct_answer: number
+          created_at?: string
+          game_id: string
+          id?: string
+          options?: Json
+          order_index?: number
+          points?: number
+          question_text: string
+          time_limit?: number
+        }
+        Update: {
+          correct_answer?: number
+          created_at?: string
+          game_id?: string
+          id?: string
+          options?: Json
+          order_index?: number
+          points?: number
+          question_text?: string
+          time_limit?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questions_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      increment_player_score: {
+        Args: { p_player_id: string; p_points: number }
+        Returns: undefined
+      }
     }
     Enums: {
-      [_ in never]: never
+      game_status: "waiting" | "playing" | "showing_results" | "finished"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +316,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      game_status: ["waiting", "playing", "showing_results", "finished"],
+    },
   },
 } as const
