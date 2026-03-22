@@ -15,7 +15,7 @@ export function useRealtimeGame(questions: Question[], settings: GameSettings) {
     gameCode: generateGameCode(),
   });
   const [gameDbId, setGameDbId] = useState<string | null>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Subscribe to players joining in realtime
   useEffect(() => {
