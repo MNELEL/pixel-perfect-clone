@@ -14,29 +14,77 @@ export type Database = {
   }
   public: {
     Tables: {
+      game_settings: {
+        Row: {
+          created_at: string
+          default_time_limit: number
+          id: string
+          questions_per_game: number
+          selected_categories: string[]
+          show_leaderboard_after_each: boolean
+          shuffle_questions: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          default_time_limit?: number
+          id?: string
+          questions_per_game?: number
+          selected_categories?: string[]
+          show_leaderboard_after_each?: boolean
+          shuffle_questions?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          default_time_limit?: number
+          id?: string
+          questions_per_game?: number
+          selected_categories?: string[]
+          show_leaderboard_after_each?: boolean
+          shuffle_questions?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       games: {
         Row: {
           code: string
           created_at: string
-          current_question_index: number | null
+          created_by: string | null
+          current_question_index: number
           id: string
-          status: Database["public"]["Enums"]["game_status"]
+          question_ids: string[]
+          settings: Json
+          status: string
+          time_remaining: number
           updated_at: string
         }
         Insert: {
           code: string
           created_at?: string
-          current_question_index?: number | null
+          created_by?: string | null
+          current_question_index?: number
           id?: string
-          status?: Database["public"]["Enums"]["game_status"]
+          question_ids?: string[]
+          settings?: Json
+          status?: string
+          time_remaining?: number
           updated_at?: string
         }
         Update: {
           code?: string
           created_at?: string
-          current_question_index?: number | null
+          created_by?: string | null
+          current_question_index?: number
           id?: string
-          status?: Database["public"]["Enums"]["game_status"]
+          question_ids?: string[]
+          settings?: Json
+          status?: string
+          time_remaining?: number
           updated_at?: string
         }
         Relationships: []
@@ -101,28 +149,31 @@ export type Database = {
       }
       players: {
         Row: {
+          connected: boolean
           created_at: string
           game_id: string
           id: string
           name: string
           score: number
-          session_token: string
+          session_token: string | null
         }
         Insert: {
+          connected?: boolean
           created_at?: string
           game_id: string
           id?: string
           name: string
           score?: number
-          session_token: string
+          session_token?: string | null
         }
         Update: {
+          connected?: boolean
           created_at?: string
           game_id?: string
           id?: string
           name?: string
           score?: number
-          session_token?: string
+          session_token?: string | null
         }
         Relationships: [
           {
@@ -136,47 +187,48 @@ export type Database = {
       }
       questions: {
         Row: {
+          category: string
           correct_answer: number
           created_at: string
-          game_id: string
           id: string
+          media_type: string | null
+          media_url: string | null
           options: Json
           order_index: number
           points: number
-          question_text: string
+          text: string
           time_limit: number
+          updated_at: string
         }
         Insert: {
-          correct_answer: number
-          created_at?: string
-          game_id: string
-          id?: string
-          options?: Json
-          order_index?: number
-          points?: number
-          question_text: string
-          time_limit?: number
-        }
-        Update: {
+          category?: string
           correct_answer?: number
           created_at?: string
-          game_id?: string
           id?: string
+          media_type?: string | null
+          media_url?: string | null
           options?: Json
           order_index?: number
           points?: number
-          question_text?: string
+          text: string
           time_limit?: number
+          updated_at?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "questions_game_id_fkey"
-            columns: ["game_id"]
-            isOneToOne: false
-            referencedRelation: "games"
-            referencedColumns: ["id"]
-          },
-        ]
+        Update: {
+          category?: string
+          correct_answer?: number
+          created_at?: string
+          id?: string
+          media_type?: string | null
+          media_url?: string | null
+          options?: Json
+          order_index?: number
+          points?: number
+          text?: string
+          time_limit?: number
+          updated_at?: string
+        }
+        Relationships: []
       }
     }
     Views: {
