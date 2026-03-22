@@ -243,7 +243,7 @@ export function useRealtimeGame(questions: Question[], settings: GameSettings) {
 
   const resetGame = useCallback(async () => {
     if (gameDbId) {
-      await supabase.from("games").update({ status: "finished" }).eq("id", gameDbId).catch(() => {});
+      await supabase.from("games").update({ status: "finished" }).eq("id", gameDbId).then(() => {}).catch(() => {});
     }
     const code = generateGameCode();
     setGameDbId(null);
