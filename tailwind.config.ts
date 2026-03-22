@@ -7,15 +7,17 @@ export default {
   theme: {
     container: {
       center: true,
-      padding: "1rem",
+      padding: "2rem",
       screens: {
         "2xl": "1400px",
       },
     },
     extend: {
       fontFamily: {
-        rubik: ["Rubik", "Segoe UI", "sans-serif"],
-        frank: ["Frank Ruhl Libre", "Rubik", "serif"],
+        display: ["Fredoka", "Rubik", "sans-serif"],
+        body: ["Rubik", "sans-serif"],
+        serif: ['"Frank Ruhl Libre"', "serif"],
+        hebrew: ["Assistant", "Rubik", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -43,6 +45,14 @@ export default {
           DEFAULT: "hsl(var(--accent))",
           foreground: "hsl(var(--accent-foreground))",
         },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        warning: {
+          DEFAULT: "hsl(var(--warning))",
+          foreground: "hsl(var(--warning-foreground))",
+        },
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",
@@ -52,11 +62,16 @@ export default {
           foreground: "hsl(var(--card-foreground))",
         },
         game: {
+          bg: "hsl(var(--game-bg))",
+          surface: "hsl(var(--game-surface))",
+          glow: "hsl(var(--game-glow))",
           gold: "hsl(var(--game-gold))",
-          purple: "hsl(var(--game-purple))",
-          teal: "hsl(var(--game-teal))",
-          pink: "hsl(var(--game-pink))",
-          orange: "hsl(var(--game-orange))",
+          "dark-gold": "hsl(var(--game-dark-gold))",
+          correct: "hsl(var(--game-correct))",
+          wrong: "hsl(var(--game-wrong))",
+          cream: "hsl(var(--game-cream))",
+          parchment: "hsl(var(--game-parchment))",
+          "border-gold": "hsl(var(--game-border-gold))",
         },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
@@ -84,19 +99,29 @@ export default {
           to: { height: "0" },
         },
         "pulse-glow": {
-          "0%, 100%": { boxShadow: "0 0 20px hsl(var(--game-gold) / 0.3)" },
-          "50%": { boxShadow: "0 0 40px hsl(var(--game-gold) / 0.6)" },
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.6" },
+        },
+        "bounce-in": {
+          "0%": { transform: "scale(0)", opacity: "0" },
+          "50%": { transform: "scale(1.1)" },
+          "100%": { transform: "scale(1)", opacity: "1" },
         },
         "slide-up": {
-          from: { transform: "translateY(20px)", opacity: "0" },
-          to: { transform: "translateY(0)", opacity: "1" },
+          "0%": { transform: "translateY(30px)", opacity: "0" },
+          "100%": { transform: "translateY(0)", opacity: "1" },
+        },
+        "countdown": {
+          "0%": { strokeDashoffset: "0" },
+          "100%": { strokeDashoffset: "283" },
         },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
-        "slide-up": "slide-up 0.5s ease-out",
+        "bounce-in": "bounce-in 0.5s ease-out",
+        "slide-up": "slide-up 0.4s ease-out",
       },
     },
   },

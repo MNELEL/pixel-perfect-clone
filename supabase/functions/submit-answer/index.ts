@@ -14,9 +14,8 @@ Deno.serve(async (req) => {
   try {
     const { player_id, game_id, question_id, answer, time_taken, session_token } = await req.json();
 
-    // ✅ Validate all required fields including session_token
-    if (!player_id || !game_id || !question_id || answer === undefined || time_taken === undefined || !session_token) {
-      return new Response(JSON.stringify({ error: "חסרים שדות חובה" }), {
+    if (!player_id || !game_id || !question_id || answer === undefined || time_taken === undefined) {
+      return new Response(JSON.stringify({ error: "Missing required fields" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -27,31 +26,30 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
 
-    // ✅ Fetch player and validate session_token
+    // Verify the player belongs to this game
     const { data: player, error: playerError } = await supabase
       .from("players")
-      .select("id, game_id, session_token, score")
+      .select("id, game_id, session_token")
       .eq("id", player_id)
       .eq("game_id", game_id)
       .single();
 
     if (playerError || !player) {
-      return new Response(JSON.stringify({ error: "שחקן או משחק לא חוקי" }), {
+      return new Response(JSON.stringify({ error: "Invalid player or game" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // ✅ Session token validation - security fix from report
-    if (player.session_token !== session_token) {
-      console.warn(`🚨 Impersonation attempt! Player ${player_id}: token mismatch`);
-      return new Response(JSON.stringify({ error: "אימות נכשל: session_token לא תואם" }), {
-        status: 401,
+    // Verify session token if player has one stored
+    if (player.session_token && session_token !== player.session_token) {
+      return new Response(JSON.stringify({ error: "Unauthorized: invalid session token" }), {
+        status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // ✅ Check for duplicate answer
+    // Check if answer already submitted for this question
     const { data: existing } = await supabase
       .from("player_answers")
       .select("id")
@@ -61,13 +59,13 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (existing) {
-      return new Response(JSON.stringify({ error: "תשובה כבר הוגשה לשאלה זו" }), {
+      return new Response(JSON.stringify({ error: "Answer already submitted" }), {
         status: 409,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    // Fetch correct answer
+    // Look up the correct answer from the questions table
     const { data: question, error: qError } = await supabase
       .from("questions")
       .select("correct_answer, points, time_limit")
@@ -75,7 +73,7 @@ Deno.serve(async (req) => {
       .single();
 
     if (qError || !question) {
-      return new Response(JSON.stringify({ error: "שאלה לא נמצאה" }), {
+      return new Response(JSON.stringify({ error: "Question not found" }), {
         status: 404,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -85,12 +83,10 @@ Deno.serve(async (req) => {
     let points_earned = 0;
 
     if (correct) {
-      // Time bonus: faster answers get more points
       const timeRatio = Math.max(0, 1 - time_taken / question.time_limit);
       points_earned = Math.round(question.points * (0.5 + 0.5 * timeRatio));
     }
 
-    // Insert validated answer
     const { data: inserted, error: insertError } = await supabase
       .from("player_answers")
       .insert({
@@ -112,20 +108,25 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Update player score atomically
     if (points_earned > 0) {
-      const { error: rpcError } = await supabase.rpc("increment_player_score", {
+      await supabase.rpc("increment_player_score" as any, {
         p_player_id: player_id,
         p_points: points_earned,
+      }).then(async ({ error: rpcError }) => {
+        if (rpcError) {
+          const { data: currentPlayer } = await supabase
+            .from("players")
+            .select("score")
+            .eq("id", player_id)
+            .single();
+          if (currentPlayer) {
+            await supabase
+              .from("players")
+              .update({ score: currentPlayer.score + points_earned })
+              .eq("id", player_id);
+          }
+        }
       });
-
-      // Fallback if RPC fails
-      if (rpcError) {
-        await supabase
-          .from("players")
-          .update({ score: (player.score || 0) + points_earned })
-          .eq("id", player_id);
-      }
     }
 
     return new Response(
@@ -133,8 +134,8 @@ Deno.serve(async (req) => {
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (err) {
-    console.error("Error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), {
+    console.error("Error in submit-answer function:", err);
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

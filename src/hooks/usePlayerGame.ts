@@ -1,183 +1,168 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { useState, useEffect, useCallback } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
-interface GameState {
+type GameStatus = "lobby" | "playing" | "question" | "results" | "leaderboard" | "finished";
+
+type PlayerGameState = {
   gameId: string | null;
   playerId: string | null;
-  playerName: string;
   sessionToken: string | null;
-  gameStatus: 'waiting' | 'playing' | 'showing_results' | 'finished' | null;
+  playerName: string;
+  gameStatus: GameStatus;
   currentQuestionIndex: number;
-  score: number;
-  hasAnswered: boolean;
-  lastAnswer: { correct: boolean; points_earned: number } | null;
-}
+  currentQuestionId: string | null;
+  questionIds: string[];
+  timeRemaining: number;
+  questionCount: number;
+  connected: boolean;
+  answerSubmitted: boolean;
+  playerScore: number;
+  lastAnswerCorrect: boolean | null;
+  lastPointsEarned: number;
+};
 
 export function usePlayerGame() {
-  const [state, setState] = useState<GameState>({
+  const [state, setState] = useState<PlayerGameState>({
     gameId: null,
     playerId: null,
-    playerName: '',
     sessionToken: null,
-    gameStatus: null,
+    playerName: "",
+    gameStatus: "lobby",
     currentQuestionIndex: 0,
-    score: 0,
-    hasAnswered: false,
-    lastAnswer: null,
+    currentQuestionId: null,
+    questionIds: [],
+    timeRemaining: 15,
+    questionCount: 0,
+    connected: false,
+    answerSubmitted: false,
+    playerScore: 0,
+    lastAnswerCorrect: null,
+    lastPointsEarned: 0,
   });
-  const [questions, setQuestions] = useState<any[]>([]);
-  const [players, setPlayers] = useState<any[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const channelRef = useRef<any>(null);
 
-  // Join a game by code
   const joinGame = useCallback(async (code: string, name: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      // Find game by code
-      const { data: game, error: gameErr } = await supabase
-        .from('games')
-        .select('*')
-        .eq('code', code.toUpperCase())
-        .single();
+    const { data: game } = await supabase
+      .from("games")
+      .select("*")
+      .eq("code", code.toUpperCase())
+      .single();
 
-      if (gameErr || !game) {
-        setError('משחק לא נמצא');
-        setLoading(false);
-        return false;
-      }
+    if (!game) return { error: "משחק לא נמצא" };
+    if (game.status === "finished") return { error: "המשחק כבר הסתיים" };
 
-      if (game.status === 'finished') {
-        setError('המשחק כבר הסתיים');
-        setLoading(false);
-        return false;
-      }
+    const sessionToken = crypto.randomUUID();
+    const { data: player, error } = await supabase
+      .from("players")
+      .insert({ game_id: game.id, name, session_token: sessionToken })
+      .select()
+      .single();
 
-      // Generate session token
-      const sessionToken = crypto.randomUUID();
+    if (error || !player) return { error: "שגיאה בהצטרפות" };
 
-      // Create player
-      const { data: player, error: playerErr } = await supabase
-        .from('players')
-        .insert({ game_id: game.id, name, session_token: sessionToken })
-        .select()
-        .single();
+    const questionIds = (game.question_ids as string[]) || [];
+    setState(prev => ({
+      ...prev,
+      gameId: game.id,
+      playerId: player.id,
+      sessionToken,
+      playerName: name,
+      gameStatus: game.status as GameStatus,
+      currentQuestionIndex: game.current_question_index,
+      currentQuestionId: questionIds[game.current_question_index] || null,
+      questionIds,
+      timeRemaining: game.time_remaining,
+      questionCount: questionIds.length,
+      connected: true,
+      answerSubmitted: false,
+      playerScore: player.score || 0,
+    }));
 
-      if (playerErr || !player) {
-        setError('שגיאה בהצטרפות');
-        setLoading(false);
-        return false;
-      }
-
-      // Fetch questions
-      const { data: qs } = await supabase
-        .from('questions')
-        .select('*')
-        .eq('game_id', game.id)
-        .order('order_index');
-
-      setState(prev => ({
-        ...prev,
-        gameId: game.id,
-        playerId: player.id,
-        playerName: name,
-        sessionToken,
-        gameStatus: game.status,
-        currentQuestionIndex: game.current_question_index ?? 0,
-      }));
-      setQuestions(qs || []);
-      setLoading(false);
-      return true;
-    } catch {
-      setError('שגיאה בחיבור');
-      setLoading(false);
-      return false;
-    }
+    return { error: null };
   }, []);
 
-  // Subscribe to game changes
+  // Subscribe to game state changes
   useEffect(() => {
     if (!state.gameId) return;
-
-    // Fetch players
-    const fetchPlayers = async () => {
-      const { data } = await supabase
-        .from('players')
-        .select('*')
-        .eq('game_id', state.gameId!)
-        .order('score', { ascending: false });
-      if (data) setPlayers(data);
-    };
-    fetchPlayers();
-
     const channel = supabase
-      .channel(`game-${state.gameId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `id=eq.${state.gameId}` }, (payload) => {
-        const game = payload.new as any;
-        setState(prev => ({
-          ...prev,
-          gameStatus: game.status,
-          currentQuestionIndex: game.current_question_index ?? 0,
-          hasAnswered: false,
-          lastAnswer: null,
-        }));
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'players', filter: `game_id=eq.${state.gameId}` }, () => {
-        fetchPlayers();
-      })
+      .channel(`player-game-${state.gameId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "games", filter: `id=eq.${state.gameId}` },
+        (payload) => {
+          const game = payload.new;
+          setState(prev => ({
+            ...prev,
+            gameStatus: game.status as GameStatus,
+            currentQuestionIndex: game.current_question_index,
+            currentQuestionId: prev.questionIds[game.current_question_index] || null,
+            timeRemaining: game.time_remaining,
+            answerSubmitted:
+              game.status === "question" &&
+              game.current_question_index !== prev.currentQuestionIndex
+                ? false
+                : prev.answerSubmitted,
+            lastAnswerCorrect:
+              game.status === "question" &&
+              game.current_question_index !== prev.currentQuestionIndex
+                ? null
+                : prev.lastAnswerCorrect,
+          }));
+        }
+      )
       .subscribe();
-
-    channelRef.current = channel;
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => { supabase.removeChannel(channel); };
   }, [state.gameId]);
 
-  // Submit answer via edge function
-  const submitAnswer = useCallback(async (questionId: string, answer: number, timeTaken: number) => {
-    if (!state.playerId || !state.gameId || !state.sessionToken) return;
+  // Subscribe to own player score changes
+  useEffect(() => {
+    if (!state.playerId) return;
+    const channel = supabase
+      .channel(`player-score-${state.playerId}`)
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "players", filter: `id=eq.${state.playerId}` },
+        (payload) => {
+          setState(prev => ({
+            ...prev,
+            playerScore: payload.new.score ?? prev.playerScore,
+          }));
+        }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [state.playerId]);
 
-    try {
-      const { data, error: fnErr } = await supabase.functions.invoke('submit-answer', {
-        body: {
-          player_id: state.playerId,
-          game_id: state.gameId,
-          question_id: questionId,
-          answer,
-          time_taken: timeTaken,
-          session_token: state.sessionToken,
-        },
-      });
+  const submitAnswer = useCallback(async (
+    answer: number,
+    questionId: string,
+    timeTaken: number
+  ) => {
+    if (!state.gameId || !state.playerId || state.answerSubmitted) return;
+    setState(prev => ({ ...prev, answerSubmitted: true }));
 
-      if (fnErr) {
-        setError('שגיאה בשליחת תשובה');
-        return;
-      }
+    const { data } = await supabase.functions.invoke("submit-answer", {
+      body: {
+        player_id: state.playerId,
+        game_id: state.gameId,
+        question_id: questionId,
+        answer,
+        time_taken: timeTaken,
+        session_token: state.sessionToken,
+      },
+    });
 
+    if (data) {
       setState(prev => ({
         ...prev,
-        hasAnswered: true,
-        lastAnswer: { correct: data.correct, points_earned: data.points_earned },
-        score: prev.score + (data.points_earned || 0),
+        lastAnswerCorrect: data.correct ?? null,
+        lastPointsEarned: data.points_earned ?? 0,
+        playerScore: data.correct
+          ? prev.playerScore + (data.points_earned ?? 0)
+          : prev.playerScore,
       }));
-    } catch {
-      setError('שגיאה בשליחת תשובה');
     }
-  }, [state.playerId, state.gameId, state.sessionToken]);
+  }, [state.gameId, state.playerId, state.answerSubmitted, state.sessionToken]);
 
-  const currentQuestion = questions[state.currentQuestionIndex] || null;
-
-  return {
-    ...state,
-    questions,
-    players,
-    currentQuestion,
-    loading,
-    error,
-    joinGame,
-    submitAnswer,
-    setError,
-  };
+  return { state, joinGame, submitAnswer };
 }
+
